@@ -19,4 +19,3 @@ firebase-service-account.json
 .gitignore
 
 # Real env file — never commit (loader trigger was committed here once)
-.env
