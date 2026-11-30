@@ -579,15 +579,45 @@ export class SubscriptionService {
       throw new BadRequestException('You are already on this plan');
     }
 
-    if (newPlan.price < currentSubscription.plan.price) {
-      throw new BadRequestException(
-        'Can only upgrade to a more expensive or same price plan',
-      );
-    }
-
+    // Plans without a Stripe price (the free plan) cannot go through
+    // checkout - switch directly: cancel the paid Stripe subscription
+    // immediately (the same way a completed checkout cancels the
+    // previous subscription) and move the user onto the free plan.
     if (!newPlan.stripePriceId) {
-      this.logger.error(`Stripe price missing for plan ${newPlan.id}`);
-      throw new BadRequestException('Plan is not properly configured');
+      if (newPlan.price > 0) {
+        this.logger.error(`Stripe price missing for plan ${newPlan.id}`);
+        throw new BadRequestException('Plan is not properly configured');
+      }
+
+      if (currentSubscription.stripeSubscriptionId) {
+        await this.stripeService.cancelSubscription(
+          currentSubscription.stripeSubscriptionId,
+          true,
+        );
+      }
+
+      const updated = await this.prisma.userSubscription.update({
+        where: { id: currentSubscription.id },
+        data: {
+          planId: newPlan.id,
+          planType: newPlan.tier,
+          status: SubscriptionStatus.ACTIVE,
+          stripeSubscriptionId: null,
+          currentPeriodStart: null,
+          currentPeriodEnd: null,
+          cancelledAt: null,
+        },
+        include: { plan: true },
+      });
+
+      this.logger.log(
+        `User ${userId} switched to plan ${newPlan.id} without checkout`,
+      );
+
+      return {
+        message: 'Subscription updated successfully',
+        data: updated,
+      };
     }
 
     const { customerId } = await this.resolveStripeCustomer(userId);
