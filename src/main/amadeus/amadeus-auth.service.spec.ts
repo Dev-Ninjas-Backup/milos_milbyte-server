@@ -38,7 +38,7 @@ describe('AmadeusAuthService', () => {
     expect(url).toBe('/v1/security/oauth2/token');
     expect(body).toContain('grant_type=client_credentials');
     expect(body).toContain('client_id=test-api-key');
-    expect(body).toContain('client_secret=<redacted>');
+    expect(body).toContain('client_secret=test-api-secret');
     expect(config.headers['Content-Type']).toBe(
       'application/x-www-form-urlencoded',
     );

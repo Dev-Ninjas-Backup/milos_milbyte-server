@@ -85,7 +85,7 @@ export class AmadeusAuthService {
       const body = new URLSearchParams({
         grant_type: 'client_credentials',
         client_id: this.apiKey,
-        client_secret: <redacted>,
+        client_secret: this.apiSecret,
       });
 
       const response = await this.http.post<AmadeusTokenResponse>(
