@@ -31,6 +31,8 @@ export class TripService {
       select: {
         id: true,
         sessionId: true,
+        createdAt: true,
+        updatedAt: true,
         messages: {
           where: {
             submitted: true,
@@ -38,6 +40,9 @@ export class TripService {
           select: {
             sessionId: true,
             extractedData: true,
+            tripGuide: true,
+            tripCard: true,
+            createdAt: true,
           },
         },
       },
