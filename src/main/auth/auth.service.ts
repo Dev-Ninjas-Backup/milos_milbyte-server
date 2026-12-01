@@ -121,17 +121,70 @@ export class AuthService {
       };
     }
 
-    const accessToken = await this.jwtService.signAsync({
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-    });
+    const { accessToken, refreshToken } = await this.issueTokenPair(user);
 
     return {
       message: 'Login successful',
       twoFactorRequired: false,
       accessToken,
+      refreshToken,
       user: this.sanitizeUser(user),
+    };
+  }
+
+  // ================= TOKEN PAIR =================
+  private async issueTokenPair(user: {
+    id: number;
+    email: string;
+    role: UserRoles;
+  }) {
+    const accessToken = await this.jwtService.signAsync({
+      sub: user.id,
+      email: user.email,
+      role: user.role,
+    });
+    // Long-lived refresh token, exchanged via POST /auth/refresh. It is
+    // stateless like the access token; the type claim keeps access and
+    // refresh tokens from being used in each other's place.
+    const refreshToken = await this.jwtService.signAsync(
+      { sub: user.id, type: 'refresh' },
+      { expiresIn: '7d' },
+    );
+    return { accessToken, refreshToken };
+  }
+
+  // ================= REFRESH TOKEN =================
+  async refreshTokens(refreshToken: string, userId?: number) {
+    let payload: { sub: number; type?: string };
+    try {
+      payload = await this.jwtService.verifyAsync(refreshToken);
+    } catch {
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
+
+    if (payload.type !== 'refresh') {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    if (userId !== undefined && Number(userId) !== payload.sub) {
+      throw new UnauthorizedException(
+        'Refresh token does not belong to this user',
+      );
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+    });
+
+    if (!user || user.isDeleted) {
+      throw new UnauthorizedException('User not found');
+    }
+
+    // Rotate: every refresh issues a fresh pair.
+    const tokens = await this.issueTokenPair(user);
+    return {
+      message: 'Token refreshed successfully',
+      ...tokens,
     };
   }
 
@@ -420,15 +473,12 @@ export class AuthService {
       },
     });
 
-    const accessToken = await this.jwtService.signAsync({
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-    });
+    const { accessToken, refreshToken } = await this.issueTokenPair(user);
 
     return {
       message: 'Two-factor authentication verified. Login successful.',
       accessToken,
+      refreshToken,
       user: this.sanitizeUser(user),
     };
   }

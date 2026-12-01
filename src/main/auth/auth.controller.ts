@@ -13,6 +13,7 @@ import {
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { UpdateProfilePictureDto } from './dto/update-profile-picture.dto';
@@ -53,6 +54,17 @@ export class AuthController {
   @Post('login')
   async login(@Body() loginDto: LoginDto) {
     return await this.authService.login(loginDto);
+  }
+
+  // ================= REFRESH TOKEN =================
+  @ApiTags('Public')
+  @ApiOperation({ summary: 'Exchange a refresh token for a new token pair' })
+  @Post('refresh')
+  async refresh(@Body() refreshTokenDto: RefreshTokenDto) {
+    return await this.authService.refreshTokens(
+      refreshTokenDto.refreshToken,
+      refreshTokenDto.userId,
+    );
   }
 
   // ================= PROTECTED ROUTES myself=================
